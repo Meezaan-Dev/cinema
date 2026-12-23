@@ -8,7 +8,12 @@ function env(name: string): string | undefined {
     proc !== null &&
     typeof (proc as Record<string, unknown>).env === "object"
   ) {
-    return ((proc as Record<string, unknown>).env as Record<string, string | undefined>)[name];
+    return (
+      (proc as Record<string, unknown>).env as Record<
+        string,
+        string | undefined
+      >
+    )[name];
   }
   return undefined;
 }
@@ -210,10 +215,10 @@ function cachePolicyForEndpoint(endpoint: string) {
 
 function setCacheHeaders(res: ApiResponse, endpoint: string) {
   const { maxAge, staleWhileRevalidate } = cachePolicyForEndpoint(endpoint);
-  res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+
   res.setHeader(
-    "Vercel-CDN-Cache-Control",
-    `public, max-age=${maxAge}, stale-while-revalidate=${staleWhileRevalidate}`,
+    "Cache-Control",
+    `public, max-age=0, s-maxage=${maxAge}, stale-while-revalidate=${staleWhileRevalidate}`,
   );
 }
 
@@ -253,10 +258,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const apiKey = env("TMDB_API_KEY");
-  const baseUrl = (env("TMDB_BASE_URL") || "https://api.themoviedb.org/3").replace(
-    /\/+$/,
-    "",
-  );
+  const baseUrl = (
+    env("TMDB_BASE_URL") || "https://api.themoviedb.org/3"
+  ).replace(/\/+$/, "");
 
   if (!apiKey) {
     setUncachedHeaders(res);
@@ -275,7 +279,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
-  const { endpoint, params = {} } = paramsFromSearch(getRequestSearchParams(req));
+  const { endpoint, params = {} } = paramsFromSearch(
+    getRequestSearchParams(req),
+  );
 
   if (
     typeof endpoint !== "string" ||
