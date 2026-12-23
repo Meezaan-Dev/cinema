@@ -8,7 +8,12 @@ function env(name: string): string | undefined {
     proc !== null &&
     typeof (proc as Record<string, unknown>).env === "object"
   ) {
-    return ((proc as Record<string, unknown>).env as Record<string, string | undefined>)[name];
+    return (
+      (proc as Record<string, unknown>).env as Record<
+        string,
+        string | undefined
+      >
+    )[name];
   }
   return undefined;
 }
@@ -74,9 +79,8 @@ export function validateParams(
   const valid: Record<string, string> = {};
 
   for (const [key, value] of Object.entries(params)) {
-    if (value === undefined || value === "" || value === null) continue;
-
     if (!SAFE_PARAM_KEYS.has(key)) return null;
+    if (value === undefined || value === "" || value === null) continue;
 
     const str = String(value);
     if (DISALLOWED_PARAM_PATTERN.test(str)) return null;
@@ -253,10 +257,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const apiKey = env("TMDB_API_KEY");
-  const baseUrl = (env("TMDB_BASE_URL") || "https://api.themoviedb.org/3").replace(
-    /\/+$/,
-    "",
-  );
+  const baseUrl = (
+    env("TMDB_BASE_URL") || "https://api.themoviedb.org/3"
+  ).replace(/\/+$/, "");
 
   if (!apiKey) {
     setUncachedHeaders(res);
@@ -275,7 +278,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
-  const { endpoint, params = {} } = paramsFromSearch(getRequestSearchParams(req));
+  const { endpoint, params = {} } = paramsFromSearch(
+    getRequestSearchParams(req),
+  );
 
   if (
     typeof endpoint !== "string" ||
