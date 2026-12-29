@@ -1,48 +1,47 @@
-# Cinema
+# LOBBY.
 
-Cinema is a focused movie and TV discovery experience powered by TMDB. Browse trending content, search titles, and explore detailed pages with cast and trailers.
-
-No accounts. No watchlists. No setup beyond a TMDB key.
+Saw it? Save it. LOBBY. is a home for every movie you watch on the big screen — turn every screening into a collectible ticket stub.
 
 ## What you can do
 
-### Discovery
-- Focused home feed: trending, popular movies, and popular shows
-- One browse page for movies and shows, with genre, year, rating, sort, and South African streaming-service filters
-- Quick search across titles and people, plus a separate title search with type and year filters
-- Movie and TV detail pages: overview, genres, cast, trailers, similar titles, metadata
-- South African watch options on movie and TV detail pages: streaming, free, ad-supported, rental, and purchase listings from TMDB/JustWatch
-- Movie detail cinema times for Ster-Kinekor Blue Route, Nu Metro Canal Walk, and Nu Metro Cavendish Square; choose branches and browse the next seven days
-- **Open on PlayIMDb** and **View on IMDb** when TMDB provides an IMDb ID
+- **The Collection** — a movie-binder gallery of every memory you've saved, with flipbook navigation, format filters, rewatch badges, and a ticket-style showcase
+- **Discover** — trending, popular, 90s rewind, top-rated gems, and coming-soon shelves powered by TMDB, plus search and genre filters
+- **Saved memories** — record the movie, date, cinema, viewing format, occasion, companions, and a personal note
+- **Collectible tickets** — four ticket styles (Classic Stub, Premiere, VHS Edition, Cinematic) with PNG export and share
+- **Profile** — stats, favourites, avatar upload, and default ticket style
+- **Google sign-in** — Firebase Auth with saved memories and profile data in Firestore
 
 ## Routes
 
 | Path | Purpose |
 |------|---------|
-| `/` | Discover home |
-| `/browse` | Browse movies and shows, optionally filtered to a South African streaming service |
-| `/streaming`, `/movies`, `/tv-shows` | Redirect to the equivalent Browse view |
-| `/people` | Search actors and directors |
-| `/search` | Title search with type and year filters |
-| `/movie/:id` | Movie detail |
-| `/tv/:id` | TV series detail |
-| `/person/:id` | Person profile and credits |
+| `/` | Gallery / The Collection |
+| `/discover` | Discover movies, search, and filter by genre |
+| `/profile` | Profile, stats, and favourites |
+| `/legal` | Legal and credits |
+| `/memory/:memoryId` | Memory detail with tickets and actions |
+| `/lobby/*` | Legacy paths redirect to the equivalent root route |
 
 ## Tech stack
 
-- **Frontend:** Vue 3, TypeScript, Vite, Vue Router, Pinia, TanStack Vue Query, Tailwind CSS 4, motion-v
-- **Data:** TMDB API
+- **Frontend:** Vue 3, TypeScript, Vite, Vue Router, Pinia, Tailwind CSS 4, lucide-vue-next
+- **Data:** TMDB via a server-side proxy at `/api/tmdb`
+- **Auth & storage:** Firebase Auth (Google) and Firestore
+- **Ticket export:** html-to-image
 
 ## Project layout
 
 ```
-api/                 Server handlers
-src/pages/           Route-level Vue views
-src/components/      UI, movie cards, layout
-src/composables/     Search and utility composables
+api/                 Server handlers (TMDB proxy) and tests
+public/images/       LOBBY. artwork and images
+src/components/      UI, ticket, and layout components
+src/composables/     Shared LOBBY. actions
+src/lib/             Firebase, TMDB, and ticket utilities
+src/pages/           Route-level views
+src/stores/          Pinia auth and collection stores
 src/router/          Vue Router config
-src/stores/          Pinia UI state
-src/api/             Client calls to /api and TMDB
+src/types.ts         Shared LOBBY. types
+src/index.css        Tailwind theme and LOBBY. styles
 ```
 
 ## Setup
@@ -66,26 +65,33 @@ TMDB_BASE_URL=https://api.themoviedb.org/3
 # Client-side TMDB image CDN (not a secret)
 VITE_TMDB_IMAGE_BASE_URL=https://image.tmdb.org/t/p
 
+# LOBBY. — Firebase web app config (client-side, not secrets)
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
+VITE_FIREBASE_MEASUREMENT_ID=
+VITE_FIREBASE_FIRESTORE_DATABASE_ID=
 ```
 
-Restart the dev server after changing env vars.  
-**Security note:** `TMDB_API_KEY` and `TMDB_BASE_URL` must never be prefixed with `VITE_` — they must stay server-side only.
+Restart the dev server after changing env vars.
 
-| Configuration | Works without it |
-|---------------|------------------|
-| TMDB key only | Browse, search, details, trailers |
+**Security note:** `TMDB_API_KEY` and `TMDB_BASE_URL` must never be prefixed with `VITE_` — they must stay server-side only. The Firebase web config values are client-side identifiers, not secrets.
+
+Publish `firestore.rules` to your Firebase project so users can read and write their own memories and profile.
 
 ## API routes
 
 | Route | Role |
 |-------|------|
-| `tmdb` | Secure proxy for TMDB API requests (server-side only) |
-| `cinema-showtimes` | Server-side checks of the three fixed Cape Town cinema branches |
+| `/api/tmdb` | Secure proxy for TMDB API requests (server-side only) |
 
 ## Scripts
 
 ```bash
-npm run dev      # Vite + local /api stubs
+npm run dev      # Vite + local /api stub
 npm run build    # Typecheck + production bundle
 npm run lint     # ESLint
 npm run test     # Vitest (API route unit tests)
@@ -95,26 +101,5 @@ npm run preview  # Preview production build
 ## Operational notes
 
 - **TMDB** credentials are server-side only, proxied through `/api/tmdb`. The API key is never exposed to the browser.
-- **TMDB** is required for meaningful content; handle rate limits and network errors in the UI.
-- Watch listings are specific to South Africa and may change. TMDB provides a watch page link rather than direct streaming-platform links.
-- Cinema listings are checked on the chains' public sites, cached for five minutes, and linked to the official film page when a match is confirmed. Branch choices are saved in this browser. If a site cannot be read or a title match is uncertain, the movie page says so and links to the official site.
-- Third-party failure modes: TMDB rate limits. The UI surfaces recoverable errors instead of crashing.
-
-## Maintenance checklist
-
-```bash
-npm run lint
-npm run test
-npm run build
-npm audit --omit=dev
-```
-
-Smoke-test:
-
-- [ ] Discover home loads trending, popular movies, and popular shows
-- [ ] Browse all titles, then filter by type, genre, and a South African streaming service
-- [ ] Quick search titles and people; open title search with the query preserved
-- [ ] Movie detail: watch options and cinema times before metadata, then trailer, cast, similar, PlayIMDb, IMDb
-- [ ] TV detail: watch options before metadata, then seasons, cast, trailer, similar, PlayIMDb
-- [ ] Movie and TV detail: South African watch options, empty state, TMDB link, JustWatch credit
-- [ ] Movie detail: three cinema branches, date choices, showtimes, official links, and unavailable/uncertain states
+- **Firebase** fallbacks point at the existing LOBBY. project; set the `VITE_FIREBASE_*` variables to use your own project.
+- Ticket exports fetch TMDB artwork directly from the image CDN so client-side PNG rendering works across origins.

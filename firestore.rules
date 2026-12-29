@@ -1,0 +1,238 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net — deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Reusable Hardened Primitives ----------
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidTemplate(val) {
+      return val is string
+        && val in ['classic_stub', 'premiere', 'vhs_edition', 'cinematic'];
+    }
+
+    function isValidFormat(val) {
+      return val is string
+        && val in ['2D', '3D', 'IMAX', '4DX', 'Prestige', 'Other', ''];
+    }
+
+    function isValidOccasion(val) {
+      return val is string
+        && val in ['Solo', 'Date night', 'Friends', 'Family', 'Special occasion', ''];
+    }
+
+    function isValidDateString(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidFavoriteTheatreItem(item) {
+      return item is map
+        && item.keys().hasAll(['cinemaName', 'cinemaLocation'])
+        && item.keys().hasOnly(['cinemaName', 'cinemaLocation'])
+        && item.cinemaName is string
+        && item.cinemaName.size() >= 1
+        && item.cinemaName.size() <= 100
+        && item.cinemaLocation is string
+        && item.cinemaLocation.size() <= 100;
+    }
+
+    function isValidFavoriteTheatres(val) {
+      return val is list
+        && val.size() <= 5
+        && (val.size() == 0 || isValidFavoriteTheatreItem(val[0]))
+        && (val.size() <= 1 || isValidFavoriteTheatreItem(val[1]))
+        && (val.size() <= 2 || isValidFavoriteTheatreItem(val[2]))
+        && (val.size() <= 3 || isValidFavoriteTheatreItem(val[3]))
+        && (val.size() <= 4 || isValidFavoriteTheatreItem(val[4]));
+    }
+
+    function isValidUsername(val) {
+      return val is string
+        && val.size() <= 30
+        && val.matches('^[a-zA-Z0-9._-]*$');
+    }
+
+    function isValidAvatarUrl(val) {
+      return val is string
+        && (
+          val == ''
+          || (val.size() <= 140000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+          || (val.size() <= 500 && val.matches('^https://.*'))
+        );
+    }
+
+    // ---------- Validation Blueprints ----------
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'displayName', 'defaultTicketTemplate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'username', 'avatarUrl', 'defaultTicketTemplate', 'favoriteTheatres', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 60
+        && (!('username' in data) || isValidUsername(data.username))
+        && (!('avatarUrl' in data) || isValidAvatarUrl(data.avatarUrl))
+        && isValidTemplate(data.defaultTicketTemplate)
+        && (!('favoriteTheatres' in data) || isValidFavoriteTheatres(data.favoriteTheatres))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCinemaMemory(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'tmdbMovieId',
+          'cinemaName',
+          'watchedAt',
+          'ticketTemplate',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'tmdbMovieId',
+          'cinemaName',
+          'cinemaLocation',
+          'watchedAt',
+          'viewingFormat',
+          'occasion',
+          'personalNote',
+          'ticketTemplate',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.tmdbMovieId is int
+        && data.tmdbMovieId >= 1
+        && data.tmdbMovieId <= 100000000
+        && data.cinemaName is string
+        && data.cinemaName.size() >= 1
+        && data.cinemaName.size() <= 100
+        && (!('cinemaLocation' in data) || (data.cinemaLocation is string && data.cinemaLocation.size() <= 100))
+        && isValidDateString(data.watchedAt)
+        && (!('viewingFormat' in data) || isValidFormat(data.viewingFormat))
+        && (!('occasion' in data) || isValidOccasion(data.occasion))
+        && (!('personalNote' in data) || (data.personalNote is string && data.personalNote.size() <= 600))
+        && isValidTemplate(data.ticketTemplate)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------- /users/{userId} ----------
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'username',
+          'avatarUrl',
+          'defaultTicketTemplate',
+          'favoriteTheatres',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // ---------- /users/{userId}/memories/{memoryId} ----------
+
+      match /memories/{memoryId} {
+        allow get: if isValidId(userId)
+          && isValidId(memoryId)
+          && isOwner(userId)
+          && existing().userId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && resource.data.userId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(memoryId)
+          && isOwner(userId)
+          && isValidCinemaMemory(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(memoryId)
+          && isOwner(userId)
+          && isValidCinemaMemory(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            // Action: Change ticket template only
+            incoming().diff(existing()).affectedKeys().hasOnly(['ticketTemplate', 'updatedAt'])
+            // Action: Edit memory details
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'cinemaName',
+              'cinemaLocation',
+              'watchedAt',
+              'viewingFormat',
+              'occasion',
+              'personalNote',
+              'ticketTemplate',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId)
+          && isValidId(memoryId)
+          && isOwner(userId)
+          && existing().userId == request.auth.uid;
+      }
+    }
+  }
+}

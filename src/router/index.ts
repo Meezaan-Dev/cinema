@@ -1,8 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-import AppLayout from '@/components/layout/AppLayout.vue'
-import { legacyBrowseLocation } from '@/lib/browse'
-
 export const router = createRouter({
   history: createWebHistory(),
   scrollBehavior() {
@@ -11,20 +8,49 @@ export const router = createRouter({
   routes: [
     {
       path: '/',
-      component: AppLayout,
+      component: () => import('@/components/LobbyLayout.vue'),
       children: [
-        { path: '', name: 'home', component: () => import('@/pages/HomePage.vue') },
-        { path: 'browse', name: 'browse', component: () => import('@/pages/BrowsePage.vue') },
-        { path: 'movies', redirect: (to) => legacyBrowseLocation(to.path, to.query) },
-        { path: 'tv-shows', redirect: (to) => legacyBrowseLocation(to.path, to.query) },
-        { path: 'streaming', redirect: (to) => legacyBrowseLocation(to.path, to.query) },
-        { path: 'people', name: 'people', component: () => import('@/pages/PeoplePage.vue') },
-        { path: 'search', name: 'search', component: () => import('@/pages/SearchPage.vue') },
-        { path: 'movie/:movieId', name: 'movie-detail', component: () => import('@/pages/MovieDetailPage.vue') },
-        { path: 'tv/:seriesId', name: 'series-detail', component: () => import('@/pages/SeriesDetailPage.vue') },
-        { path: 'person/:personId', name: 'person-detail', component: () => import('@/pages/PersonDetailPage.vue') },
-        { path: ':pathMatch(.*)*', name: 'not-found', component: () => import('@/pages/NotFoundPage.vue') },
+        {
+          path: '',
+          name: 'lobby-gallery',
+          component: () => import('@/components/GalleryScreen.vue'),
+        },
+        {
+          path: 'discover',
+          name: 'lobby-discover',
+          component: () => import('@/components/DiscoverScreen.vue'),
+        },
+        {
+          path: 'profile',
+          name: 'lobby-profile',
+          component: () => import('@/components/ProfileScreen.vue'),
+        },
+        {
+          path: 'legal',
+          name: 'lobby-legal',
+          component: () => import('@/pages/LegalPage.vue'),
+        },
+        {
+          path: 'memory/:memoryId',
+          name: 'lobby-memory',
+          component: () => import('@/pages/MemoryDetailPage.vue'),
+        },
       ],
+    },
+    {
+      path: '/images/:pathMatch(.*)*',
+      redirect: (to) => {
+        const subPath = to.path.replace(/^\/lobby\/?/, '')
+        return {
+          path: subPath ? `/${subPath}` : '/',
+          query: to.query,
+          hash: to.hash,
+        }
+      },
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/',
     },
   ],
 })
