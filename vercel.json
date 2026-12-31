@@ -2,12 +2,11 @@
   "buildCommand": "npm run build",
   "rewrites": [
     { "source": "/", "destination": "/index.html" },
-    { "source": "/movies", "destination": "/index.html" },
-    { "source": "/tv-shows", "destination": "/index.html" },
-    { "source": "/people", "destination": "/index.html" },
-    { "source": "/search", "destination": "/index.html" },
-    { "source": "/movie/:movieId", "destination": "/index.html" },
-    { "source": "/tv/:seriesId", "destination": "/index.html" },
-    { "source": "/person/:personId", "destination": "/index.html" }
+    { "source": "/discover", "destination": "/index.html" },
+    { "source": "/profile", "destination": "/index.html" },
+    { "source": "/legal", "destination": "/index.html" },
+    { "source": "/memory/:memoryId", "destination": "/index.html" },
+    { "source": "/lobby", "destination": "/index.html" },
+    { "source": "/lobby/:path*", "destination": "/index.html" }
   ]
 }

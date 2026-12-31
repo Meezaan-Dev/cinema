@@ -60,6 +60,7 @@ const SAFE_PARAM_KEYS = new Set([
   "first_air_date.lte",
   "first_air_date.gte",
   "vote_count.gte",
+  "vote_count.lte",
 ]);
 
 const SAFE_APPEND_TO_RESPONSE_VALUES = new Set([
@@ -79,8 +80,8 @@ export function validateParams(
   const valid: Record<string, string> = {};
 
   for (const [key, value] of Object.entries(params)) {
-    if (!SAFE_PARAM_KEYS.has(key)) return null;
     if (value === undefined || value === "" || value === null) continue;
+    if (!SAFE_PARAM_KEYS.has(key)) return null;
 
     const str = String(value);
     if (DISALLOWED_PARAM_PATTERN.test(str)) return null;
@@ -134,7 +135,7 @@ export function validateParams(
       if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) return null;
     }
 
-    if (key === "vote_count.gte") {
+    if (key === "vote_count.gte" || key === "vote_count.lte") {
       const count = Number(str);
       if (!Number.isInteger(count) || count < 0) return null;
     }
@@ -155,7 +156,7 @@ function getRequestSearchParams(req: ApiRequest) {
   if (rawUrl.startsWith("?")) return new URLSearchParams(rawUrl.slice(1));
 
   try {
-    return new URL(rawUrl || "/", "http://absolute-cinema.local").searchParams;
+    return new URL(rawUrl || "/", "http://absolute-lobby.local").searchParams;
   } catch {
     return new URLSearchParams();
   }

@@ -5,7 +5,6 @@ import path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
 import tmdbHandler from './api/tmdb'
-import cinemaShowtimesHandler from './api/cinema-showtimes'
 
 function setProcessEnvFromVite(name: string, value: string | undefined) {
   if (!process.env[name] && value) {
@@ -38,7 +37,7 @@ type DevApiResponse = {
 
 function createJsonDevApi(pathname: string, handler: (req: { method?: string; body?: unknown; url?: string; headers?: IncomingMessage['headers'] }, res: DevApiResponse) => Promise<void>): Plugin {
   return {
-    name: `cinema-dev-api-${pathname}`,
+    name: `lobby-dev-api-${pathname}`,
     configureServer(server: ViteDevServer) {
       server.middlewares.use(pathname, async (req: IncomingMessage, res: ServerResponse) => {
         const body = await readJsonBody(req)
@@ -84,7 +83,6 @@ export default defineConfig(({ mode }) => {
       vue(),
       tailwindcss(),
       createJsonDevApi('/api/tmdb', tmdbHandler),
-      createJsonDevApi('/api/cinema-showtimes', cinemaShowtimesHandler),
     ],
     resolve: {
       alias: {
