@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Check, Download, Share, X } from 'lucide-vue-next'
+import { Download, Share, X } from 'lucide-vue-next'
 
 import type { CinemaMemory, MovieDetail } from '@/types'
 import {
@@ -11,7 +11,7 @@ import {
   shareTicketImageFile,
   type GeneratedTicketPng,
 } from '@/lib/exportTicket'
-import CollectibleTicket from './tickets/CollectibleTicket.vue'
+import StoryExportCard from './StoryExportCard.vue'
 
 const props = defineProps<{
   open: boolean
@@ -25,15 +25,10 @@ const emit = defineEmits<{
 }>()
 
 const exportRef = ref<HTMLDivElement | null>(null)
-const includeCinema = ref(true)
-const includeBranch = ref(true)
-const includeOccasion = ref(true)
 const generating = ref(false)
 const readyPng = ref<GeneratedTicketPng | null>(null)
 const showLongPressHint = ref(false)
 
-const hasBranch = computed(() => Boolean(props.memory.cinemaLocation?.trim()))
-const hasOccasion = computed(() => Boolean(props.memory.occasion))
 const isMobile = isLikelyMobileDevice()
 const title = computed(
   () => props.movie?.title || `Film #${props.memory.tmdbMovieId}`,
@@ -47,9 +42,6 @@ watch(
   () => props.open,
   (open) => {
     if (!open) return
-    includeCinema.value = true
-    includeBranch.value = true
-    includeOccasion.value = true
     showLongPressHint.value = false
     readyPng.value = null
   },
@@ -72,12 +64,9 @@ watch(
 watch(
   [
     () => props.open,
-    includeCinema,
-    includeBranch,
-    includeOccasion,
     title,
-    () => props.memory.watchedAt,
-    () => props.memory.ticketTemplate,
+    () => props.movie?.backdropPath,
+    () => props.movie?.posterPath,
   ],
   ([open], _prev, onCleanup) => {
     if (!open) return
@@ -136,7 +125,7 @@ async function ensurePng(): Promise<GeneratedTicketPng | null> {
     readyPng.value = result
     return result
   } catch {
-    emit('notify', 'Could not prepare ticket image')
+    emit('notify', 'Could not prepare image')
     return null
   } finally {
     generating.value = false
@@ -174,17 +163,7 @@ async function handleDownloadFile() {
   const generated = await ensurePng()
   if (!generated) return
   downloadTicketDataUrl(generated.dataUrl, generated.filename)
-  emit('notify', 'Ticket image downloaded')
-}
-
-function toggleCinema() {
-  includeCinema.value = !includeCinema.value
-}
-function toggleBranch() {
-  includeBranch.value = !includeBranch.value
-}
-function toggleOccasion() {
-  includeOccasion.value = !includeOccasion.value
+  emit('notify', 'Image downloaded')
 }
 </script>
 
@@ -195,7 +174,7 @@ function toggleOccasion() {
       class="fixed inset-0 z-50 m-0 flex items-end sm:items-center justify-center bg-black/78 backdrop-blur-sm p-0 sm:p-6"
       role="dialog"
       aria-modal="true"
-      aria-label="Export ticket image"
+      aria-label="Export story image"
       @click="emit('close')"
     >
       <div
@@ -218,7 +197,7 @@ function toggleOccasion() {
             <h2
               class="font-display font-extrabold text-2xl text-[#F8F7F4] leading-tight"
             >
-              Customize your ticket
+              Share your movie
             </h2>
           </div>
           <button
@@ -232,14 +211,14 @@ function toggleOccasion() {
         </div>
 
         <div
-          class="flex-1 min-h-0 overflow-y-auto sheet-scroll p-5 sm:p-6 space-y-5"
+          class="flex-1 min-h-0 overflow-y-auto sheet-scroll p-5 sm:p-6"
         >
           <div
-            class="rounded-3xl bg-[#171717] border border-[#36332F] p-4 sm:p-5 flex flex-col items-center"
+            class="rounded-3xl bg-[#171717] border border-[#36332F] p-5 sm:p-6 flex flex-col items-center gap-4"
           >
             <div
               v-if="showLongPressHint && readyPng"
-              class="w-full max-w-[360px] space-y-3 text-center"
+              class="w-full max-w-[240px] space-y-3 text-center"
             >
               <img
                 :src="readyPng.dataUrl"
@@ -254,108 +233,16 @@ function toggleOccasion() {
             <div
               v-else
               ref="exportRef"
-              class="p-1 bg-[#121211]"
-              :class="
-                memory.ticketTemplate === 'premiere'
-                  ? 'w-full max-w-[280px] sm:max-w-[300px]'
-                  : 'w-full max-w-[380px]'
-              "
+              class="p-1 bg-[#121211] w-full max-w-[210px] sm:max-w-[240px]"
             >
-              <CollectibleTicket
-                :template="memory.ticketTemplate"
+              <StoryExportCard
                 :movie="movie"
                 :fallback-movie-id="memory.tmdbMovieId"
-                :cinema-name="includeCinema ? memory.cinemaName : ''"
-                :cinema-location="includeBranch ? memory.cinemaLocation : ''"
-                :watched-at="memory.watchedAt"
-                :viewing-format="memory.viewingFormat"
-                :occasion="includeOccasion ? memory.occasion : ''"
-                notch-bg="#121211"
-                :for-export="true"
               />
             </div>
-          </div>
-
-          <div class="space-y-2.5">
-            <p class="text-xs font-semibold text-[#C2BAB0]">
-              Include on exported image
+            <p class="text-xs text-[#C2BAB0] text-center">
+              A story-ready 9:16 shot with just the movie and its title.
             </p>
-            <div class="flex flex-wrap gap-2">
-              <button
-                type="button"
-                :aria-pressed="includeCinema"
-                class="min-h-[40px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border active:scale-95 transition-all cursor-pointer"
-                :class="
-                  includeCinema
-                    ? 'bg-[#FD3C15] border-[#FD3C15] text-[#171717]'
-                    : 'bg-[#1F1E1C] border-[#36332F] text-[#C2BAB0] hover:text-[#F8F7F4]'
-                "
-                @click="toggleCinema"
-              >
-                <span
-                  class="w-4 h-4 rounded-full flex items-center justify-center"
-                  :class="
-                    includeCinema
-                      ? 'bg-[#171717]/20'
-                      : 'border border-[#5C564F]'
-                  "
-                  aria-hidden="true"
-                >
-                  <Check v-if="includeCinema" class="w-3 h-3 stroke-[3]" />
-                </span>
-                Cinema
-              </button>
-              <button
-                v-if="hasBranch"
-                type="button"
-                :aria-pressed="includeBranch"
-                class="min-h-[40px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border active:scale-95 transition-all cursor-pointer"
-                :class="
-                  includeBranch
-                    ? 'bg-[#FD3C15] border-[#FD3C15] text-[#171717]'
-                    : 'bg-[#1F1E1C] border-[#36332F] text-[#C2BAB0] hover:text-[#F8F7F4]'
-                "
-                @click="toggleBranch"
-              >
-                <span
-                  class="w-4 h-4 rounded-full flex items-center justify-center"
-                  :class="
-                    includeBranch
-                      ? 'bg-[#171717]/20'
-                      : 'border border-[#5C564F]'
-                  "
-                  aria-hidden="true"
-                >
-                  <Check v-if="includeBranch" class="w-3 h-3 stroke-[3]" />
-                </span>
-                Branch
-              </button>
-              <button
-                v-if="hasOccasion"
-                type="button"
-                :aria-pressed="includeOccasion"
-                class="min-h-[40px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border active:scale-95 transition-all cursor-pointer"
-                :class="
-                  includeOccasion
-                    ? 'bg-[#FD3C15] border-[#FD3C15] text-[#171717]'
-                    : 'bg-[#1F1E1C] border-[#36332F] text-[#C2BAB0] hover:text-[#F8F7F4]'
-                "
-                @click="toggleOccasion"
-              >
-                <span
-                  class="w-4 h-4 rounded-full flex items-center justify-center"
-                  :class="
-                    includeOccasion
-                      ? 'bg-[#171717]/20'
-                      : 'border border-[#5C564F]'
-                  "
-                  aria-hidden="true"
-                >
-                  <Check v-if="includeOccasion" class="w-3 h-3 stroke-[3]" />
-                </span>
-                Occasion
-              </button>
-            </div>
           </div>
         </div>
 

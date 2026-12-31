@@ -394,10 +394,16 @@ function clearSearch() {
             />
           </template>
           <div
-            class="absolute inset-0 bg-gradient-to-t from-[#121211]/95 via-[#171717]/48 to-transparent"
+            class="absolute inset-0 bg-[#0D0C0B]/55"
+            aria-hidden="true"
           />
           <div
-            class="hidden sm:block absolute inset-0 bg-gradient-to-r from-[#121211]/82 via-[#121211]/25 to-transparent"
+            class="absolute inset-0 bg-gradient-to-t from-[#121211] via-[#121211]/78 to-[#121211]/35"
+            aria-hidden="true"
+          />
+          <div
+            class="hidden sm:block absolute inset-0 bg-gradient-to-r from-[#0D0C0B]/95 via-[#0D0C0B]/70 to-transparent"
+            aria-hidden="true"
           />
 
           <div
