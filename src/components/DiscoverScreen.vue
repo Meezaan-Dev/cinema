@@ -9,9 +9,8 @@ import type {
   TmdbGenre,
 } from '@/types'
 import {
-  fetchDiscoverCollection,
+  fetchDiscoverHome,
   fetchGenreMovies,
-  fetchGenres,
   getReleaseYear,
   getTmdbImageUrl,
   searchMovies,
@@ -80,14 +79,11 @@ async function loadDiscoverData() {
   loadingShelves.value = true
   discoverError.value = null
   try {
-    const [genreList, ...shelfResults] = await Promise.all([
-      fetchGenres(),
-      ...SHELVES.map((s) => fetchDiscoverCollection(s.id, 1)),
-    ])
-    genres.value = genreList
+    const home = await fetchDiscoverHome()
+    genres.value = home.genres
     const next: Partial<Record<DiscoverCategory, MovieSummary[]>> = {}
-    SHELVES.forEach((s, idx) => {
-      next[s.id] = shelfResults[idx]?.results || []
+    SHELVES.forEach((s) => {
+      next[s.id] = home.shelves[s.id] || []
     })
     shelves.value = next
   } catch (error) {

@@ -55,7 +55,6 @@ export function formatRuntime(minutes: number | null | undefined): string {
 }
 
 const CACHE_PREFIX = 'cm_tmdb_v1:'
-const GENRES_TTL_MS = 24 * 60 * 60 * 1000
 const SHELF_TTL_MS = 30 * 60 * 1000
 const DETAIL_TTL_MS = 24 * 60 * 60 * 1000
 const SEARCH_TTL_MS = 10 * 60 * 1000
@@ -155,22 +154,10 @@ interface CinemaProxyError {
       }
 }
 
-async function apiGet<T>(
-  endpoint: string,
-  params: Record<string, string | number | boolean | undefined> = {},
-  signal?: AbortSignal,
-): Promise<T> {
-  const search = new URLSearchParams()
-  search.set('endpoint', endpoint)
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== '') {
-      search.set(key, String(value))
-    }
-  }
-
+async function apiRequest<T>(url: string, signal?: AbortSignal): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`/api/tmdb?${search.toString()}`, { signal })
+    res = await fetch(url, { signal })
   } catch (error) {
     if (
       signal?.aborted ||
@@ -205,6 +192,21 @@ async function apiGet<T>(
 
   const body = (await res.json()) as CinemaProxySuccess
   return body.data as T
+}
+
+async function apiGet<T>(
+  endpoint: string,
+  params: Record<string, string | number | boolean | undefined> = {},
+  signal?: AbortSignal,
+): Promise<T> {
+  const search = new URLSearchParams()
+  search.set('endpoint', endpoint)
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') {
+      search.set(key, String(value))
+    }
+  }
+  return apiRequest<T>(`/api/tmdb?${search.toString()}`, signal)
 }
 
 function dedupeRequest<T>(key: string, fn: () => Promise<T>): Promise<T> {
@@ -288,103 +290,33 @@ function normalizeDetail(m: RawTmdbMovieDetail): MovieDetail {
   }
 }
 
-export async function checkTmdbStatus(): Promise<boolean> {
-  try {
-    await fetchGenres()
-    return true
-  } catch {
-    return false
-  }
+export interface DiscoverHomePayload {
+  generatedAt: string
+  genres: TmdbGenre[]
+  shelves: Partial<Record<DiscoverCategory, MovieSummary[]>>
 }
 
-export async function fetchGenres(signal?: AbortSignal): Promise<TmdbGenre[]> {
-  const cacheKey = 'genres'
-  const cached = readCache<TmdbGenre[]>(cacheKey, true)
-  if (cached) return cached
-
-  return dedupeRequest(cacheKey, async () => {
-    const data = await apiGet<{ genres?: TmdbGenre[] }>(
-      '/genre/movie/list',
-      {},
-      signal,
-    )
-    const genres = Array.isArray(data.genres) ? data.genres : []
-    if (genres.length > 0) writeCache(cacheKey, genres, GENRES_TTL_MS, true)
-    return genres
-  })
-}
-
-const DISCOVER_QUERIES: Record<
-  DiscoverCategory,
-  {
-    endpoint: string
-    params: Record<string, string | number | boolean>
-  }
-> = {
-  trending: { endpoint: '/trending/movie/week', params: {} },
-  popular: { endpoint: '/movie/popular', params: {} },
-  upcoming: { endpoint: '/movie/upcoming', params: {} },
-  hidden_gems: {
-    endpoint: '/discover/movie',
-    params: {
-      sort_by: 'vote_average.desc',
-      'vote_count.gte': 300,
-      'vote_count.lte': 2500,
-      'vote_average.gte': 7.5,
-      include_adult: 'false',
-    },
-  },
-  rewind: {
-    endpoint: '/discover/movie',
-    params: {
-      sort_by: 'popularity.desc',
-      'primary_release_date.gte': '1990-01-01',
-      'primary_release_date.lte': '1999-12-31',
-      'vote_count.gte': 500,
-      include_adult: 'false',
-    },
-  },
-  cult_classics: {
-    endpoint: '/discover/movie',
-    params: {
-      sort_by: 'vote_count.desc',
-      'primary_release_date.gte': '1970-01-01',
-      'primary_release_date.lte': '2005-12-31',
-      'vote_average.gte': 7.6,
-      include_adult: 'false',
-    },
-  },
-  friday_night: {
-    endpoint: '/discover/movie',
-    params: {
-      sort_by: 'popularity.desc',
-      with_genres: '28|12|35|878',
-      'vote_average.gte': 6.8,
-      'vote_count.gte': 400,
-      include_adult: 'false',
-    },
-  },
-}
-
-export async function fetchDiscoverCollection(
-  category: DiscoverCategory,
-  page = 1,
+export async function fetchDiscoverHome(
   signal?: AbortSignal,
-): Promise<PagedPayload> {
-  const cacheKey = `discover:${category}:${page}`
-  const cached = readCache<PagedPayload>(cacheKey, true)
+): Promise<DiscoverHomePayload> {
+  const cacheKey = 'discover:home:v1'
+  const cached = readCache<DiscoverHomePayload>(cacheKey, true)
   if (cached) return cached
 
-  const query = DISCOVER_QUERIES[category] || DISCOVER_QUERIES.trending
   return dedupeRequest(cacheKey, async () => {
-    const data = await apiGet<RawTmdbPaged<RawTmdbMovie>>(
-      query.endpoint,
-      { ...query.params, page },
+    const data = await apiRequest<DiscoverHomePayload>(
+      '/api/discover/home',
       signal,
     )
-    const payload = normalizePaged(data)
-    if (payload.results.length > 0)
-      writeCache(cacheKey, payload, SHELF_TTL_MS, true)
+    const payload: DiscoverHomePayload = {
+      generatedAt: data.generatedAt || new Date().toISOString(),
+      genres: Array.isArray(data.genres) ? data.genres : [],
+      shelves: data.shelves || {},
+    }
+    const hasShelfContent = Object.values(payload.shelves).some(
+      (items) => Array.isArray(items) && items.length > 0,
+    )
+    if (hasShelfContent) writeCache(cacheKey, payload, SHELF_TTL_MS, true)
     return payload
   })
 }
@@ -399,20 +331,17 @@ export async function fetchGenreMovies(
   if (cached) return cached
 
   return dedupeRequest(cacheKey, async () => {
-    const data = await apiGet<RawTmdbPaged<RawTmdbMovie>>(
-      '/discover/movie',
-      {
-        page,
-        with_genres: String(genreId),
-        sort_by: 'popularity.desc',
-        'vote_count.gte': 80,
-        include_adult: 'false',
-      },
+    const data = await apiRequest<PagedPayload>(
+      `/api/discover/genre?id=${encodeURIComponent(genreId)}&page=${encodeURIComponent(page)}`,
       signal,
     )
-    const payload = normalizePaged(data)
-    if (payload.results.length > 0)
+    const payload: PagedPayload = {
+      results: Array.isArray(data.results) ? data.results : [],
+      totalPages: Number(data.totalPages || 0),
+    }
+    if (payload.results.length > 0) {
       writeCache(cacheKey, payload, SHELF_TTL_MS, true)
+    }
     return payload
   })
 }

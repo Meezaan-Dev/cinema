@@ -7,7 +7,7 @@ import {
   type MovieSummary,
   type TicketTemplate,
 } from '@/types'
-import { fetchDiscoverCollection, getTmdbImageUrl } from '@/lib/tmdb'
+import { fetchDiscoverHome, getTmdbImageUrl } from '@/lib/tmdb'
 import { deriveMovieMood } from '@/lib/movieMood'
 import { getTodayIsoDate } from '@/lib/formatDate'
 import CollectibleTicket from './tickets/CollectibleTicket.vue'
@@ -39,14 +39,12 @@ const loading = ref(true)
 let cancelled = false
 
 onMounted(() => {
-  fetchDiscoverCollection('trending', 1)
-    .then((res) => {
+  fetchDiscoverHome()
+    .then((home) => {
       if (cancelled) return
-      const withArt = (res.results || [])
-        .filter((m) => m.posterPath)
-        .slice(0, 6)
-      movies.value =
-        withArt.length > 0 ? withArt : (res.results || []).slice(0, 6)
+      const trending = home.shelves.trending || []
+      const withArt = trending.filter((m) => m.posterPath).slice(0, 6)
+      movies.value = withArt.length > 0 ? withArt : trending.slice(0, 6)
     })
     .catch(() => {
       // Keep showcase graceful if TMDB is temporarily unavailable

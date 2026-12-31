@@ -12,7 +12,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.15",
     "@tailwindcss/vite": "^4.2.4",
+    "@upstash/ratelimit": "^2.2.4",
+    "@upstash/redis": "^1.41.1",
     "firebase": "^11.10.0",
     "html-to-image": "^1.11.13",
     "lucide-vue-next": "^0.511.0",

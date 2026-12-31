@@ -40,7 +40,7 @@ const isUnconfigured = computed(() => props.code === 'TMDB_NOT_CONFIGURED')
     <p class="text-sm text-[#C2BAB0] max-w-md leading-relaxed">
       {{
         isUnconfigured
-          ? 'Add your server-side TMDB_API_KEY (or TMDB_READ_ACCESS_TOKEN) in Settings → Secrets to browse live releases, posters, and search films.'
+          ? 'Add your server-side TMDB_API_KEY in Netlify environment variables to browse live releases, posters, and search films.'
           : message ||
             'There was a problem reaching TMDB. Check your connection and try again.'
       }}
