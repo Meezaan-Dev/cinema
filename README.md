@@ -5,7 +5,7 @@ Saw it? Save it. LOBBY. is a home for every movie you watch on the big screen �
 ## What you can do
 
 - **The Collection** — a movie-binder gallery of every memory you've saved, with flipbook navigation, format filters, rewatch badges, and a ticket-style showcase
-- **Discover** — trending, popular, 90s rewind, top-rated gems, and coming-soon shelves powered by TMDB, plus search and genre filters
+- **Discover** — sign-in-gated trending, popular, 90s rewind, top-rated gems, and coming-soon shelves powered by TMDB, plus search and genre filters
 - **Saved memories** — record the movie, date, cinema, viewing format, occasion, companions, and a personal note
 - **Collectible tickets** — four ticket styles (Classic Stub, Premiere, VHS Edition, Cinematic) with PNG export and share
 - **Profile** — stats, favourites, avatar upload, and default ticket style
@@ -16,7 +16,7 @@ Saw it? Save it. LOBBY. is a home for every movie you watch on the big screen �
 | Path | Purpose |
 |------|---------|
 | `/` | Gallery / The Collection |
-| `/discover` | Discover movies, search, and filter by genre |
+| `/discover` | Discover movies, search, and filter by genre (sign-in required) |
 | `/profile` | Profile, stats, and favourites |
 | `/legal` | Legal and credits |
 | `/memory/:memoryId` | Memory detail with tickets and actions |

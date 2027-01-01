@@ -38,7 +38,7 @@ export const router = createRouter({
       ],
     },
     {
-      path: '/images/:pathMatch(.*)*',
+      path: '/lobby/:pathMatch(.*)*',
       redirect: (to) => {
         const subPath = to.path.replace(/^\/lobby\/?/, '')
         return {
