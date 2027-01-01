@@ -86,7 +86,7 @@ Publish `firestore.rules` to your Firebase project so users can read and write t
 
 | Route | Role |
 |-------|------|
-| `/api/tmdb` | Secure proxy for TMDB API requests (server-side only) |
+| `/api/tmdb` | Secure proxy for TMDB API requests via the Vercel handler or the Netlify Function adapter |
 
 ## Scripts
 
