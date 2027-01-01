@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import tmdbFunction from './tmdb.ts'
+import tmdbFunction from './functions/tmdb.ts'
 
 describe('netlify tmdb function', () => {
   beforeEach(() => {
